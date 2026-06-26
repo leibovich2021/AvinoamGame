@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "מירוץ אבינועם",
+    "slug": "avinoam-games",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#4FC3F7"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.avinoam.games"
+    },
+    "android": {
+      "package": "com.avinoam.games",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#4FC3F7",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-image"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8e75dd6d-ae23-4c3b-9c5c-1de9dc9c1e29"
+      }
+    },
+    "owner": "leibovich2021"
+  }
+}
