@@ -17,5 +17,6 @@ export const ROAD_TOP_RATIO = 0.28;
 export const ROAD_SIDE_PADDING_RATIO = 0.08;
 export const ENTITY_HIT_RADIUS = 40;
 export const BANANA_COLLECT_RADIUS = 38;
-export const HEART_COLLECT_RADIUS = 44;
+export const HEART_COLLECT_RADIUS = 53;
+export const HEART_SIZE_RATIO = 0.72 * 1.2;
 export const LANE_CHANGE_SPEED = 18;

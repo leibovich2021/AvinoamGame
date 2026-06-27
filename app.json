@@ -2,7 +2,7 @@
   "expo": {
     "name": "מירוץ אבינועם",
     "slug": "avinoam-games",
-    "version": "1.0.0",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.avinoam.games",
-      "versionCode": 1,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#4FC3F7",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -30,7 +30,27 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-image"
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#4FC3F7",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "newArchEnabled": false
+          },
+          "ios": {
+            "newArchEnabled": false
+          }
+        }
+      ],
+      "expo-audio"
     ],
     "extra": {
       "eas": {

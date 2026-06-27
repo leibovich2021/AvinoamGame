@@ -1,6 +1,5 @@
 export const childPhoto = require('../../assets/child.jpg');
 
-// שים את תמונת המשפחה ב-assets/family.jpg (אותה תמונה לשני הלבבות)
 export const familyPhoto = require('../../assets/family.jpg');
 export const dadPhoto = familyPhoto;
 export const momPhoto = familyPhoto;

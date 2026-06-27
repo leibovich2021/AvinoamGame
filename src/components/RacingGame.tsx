@@ -1,9 +1,7 @@
-import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { LinearGradient as ExpoLinearGradient } from 'expo-linear-gradient';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Image,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -11,8 +9,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS } from 'react-native-reanimated';
 import { childPhoto, DRIVER_NAME } from '../config/assets';
 import {
   createGameState,
@@ -23,8 +19,8 @@ import {
   updateGame,
 } from '../game/engine';
 import type { GamePhase, GameState, Lane } from '../game/types';
-import { useBackgroundMusic } from '../hooks/useBackgroundMusic';
 import { colors } from '../theme/colors';
+import BackgroundMusic from './BackgroundMusic';
 import GameCanvas from './GameCanvas';
 
 function LaneButton({ label, onPress, color }: { label: string; onPress: () => void; color?: string }) {
@@ -47,28 +43,20 @@ export default function RacingGame() {
   const gameRef = useRef<GameState>(createGameState(width, height));
   const [phase, setPhase] = useState<GamePhase>('menu');
   const [, setFrame] = useState(0);
+  const [muted, setMuted] = useState(false);
   const rafRef = useRef<number | null>(null);
 
   const bumpFrame = useCallback(() => setFrame((f) => f + 1), []);
-  const { muted, toggleMute } = useBackgroundMusic(phase === 'playing');
+  const toggleMute = useCallback(() => setMuted((prev) => !prev), []);
 
   const swipeLane = useCallback(
     (direction: -1 | 1) => {
       if (gameRef.current.phase !== 'playing') return;
       moveLane(gameRef.current, direction);
-      if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
       bumpFrame();
     },
     [bumpFrame],
   );
-
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-    return () => {
-      ScreenOrientation.unlockAsync().catch(() => {});
-    };
-  }, []);
 
   useEffect(() => {
     resizeGame(gameRef.current, width, height);
@@ -87,15 +75,9 @@ export default function RacingGame() {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       updateGame(state, dt, {
-        onBananaCollected: () => {
-          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-        },
-        onHeartCollected: () => {
-          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        },
-        onMilestone: () => {
-          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        },
+        onBananaCollected: () => {},
+        onHeartCollected: () => {},
+        onMilestone: () => {},
       });
       bumpFrame();
       rafRef.current = requestAnimationFrame(loop);
@@ -123,41 +105,49 @@ export default function RacingGame() {
   const state = gameRef.current;
   const showCheer = phase === 'playing' && state.elapsed < state.cheerUntil && state.cheerMessage.length > 0;
 
+  if (width <= 0 || height <= 0) {
+    return (
+      <View style={[styles.root, styles.loading]}>
+        <Text style={styles.title}>🏎️ מירוץ של {DRIVER_NAME}!</Text>
+      </View>
+    );
+  }
+
   const handleStart = () => {
     startGame(gameRef.current);
     setPhase('playing');
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     bumpFrame();
   };
 
   const handleLane = (lane: Lane) => {
     setLane(gameRef.current, lane);
-    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
     bumpFrame();
   };
 
-  const panGesture = Gesture.Pan()
-    .minDistance(20)
-    .onEnd((e) => {
-      if (e.translationX < -25) runOnJS(swipeLane)(-1);
-      else if (e.translationX > 25) runOnJS(swipeLane)(1);
-    });
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 20,
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dx < -25) swipeLane(-1);
+        else if (gesture.dx > 25) swipeLane(1);
+      },
+    }),
+  ).current;
 
   return (
     <View style={styles.root}>
-      <ExpoLinearGradient
-        colors={[colors.skyTop, colors.skyGlow, colors.skyBottom]}
-        style={StyleSheet.absoluteFill}
-      />
-      <GestureDetector gesture={panGesture}>
-        <View style={styles.gameArea}>
-          <GameCanvas state={state} />
-        </View>
-      </GestureDetector>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.skyTop }]} />
+      <View style={styles.gameArea} {...panResponder.panHandlers}>
+        <GameCanvas state={state} />
+      </View>
 
-      <Pressable onPress={toggleMute} style={styles.muteButton}>
-        <Text style={styles.muteButtonText}>{muted ? '🔇' : '🔊'}</Text>
-      </Pressable>
+      {phase === 'playing' && <BackgroundMusic muted={muted} />}
+
+      {phase === 'playing' && (
+        <Pressable onPress={toggleMute} style={styles.muteButton}>
+          <Text style={styles.muteButtonText}>{muted ? '🔇' : '🔊'}</Text>
+        </Pressable>
+      )}
 
       {phase === 'playing' && (
         <View style={styles.hud} pointerEvents="none">
@@ -190,7 +180,7 @@ export default function RacingGame() {
       {phase === 'menu' && (
         <View style={styles.overlay}>
           <View style={styles.menuPhotoFrame}>
-            <Image source={childPhoto} style={styles.menuPhoto} contentFit="contain" />
+            <Image source={childPhoto} style={styles.menuPhoto} resizeMode="contain" />
           </View>
           <Text style={styles.title}>🏎️ מירוץ של {DRIVER_NAME}!</Text>
           <Text style={styles.subtitle}>אסוף בננות ולבבות של אמא ואבא! 🍌❤️</Text>
@@ -364,5 +354,9 @@ const styles = StyleSheet.create({
     color: colors.buttonText,
     fontSize: 26,
     fontWeight: '900',
+  },
+  loading: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

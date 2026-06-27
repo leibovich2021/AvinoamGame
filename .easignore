@@ -1,5 +1,7 @@
 node_modules/
 .expo/
+.expo-check/
+android/
 dist/
 web-build/
 *.jks

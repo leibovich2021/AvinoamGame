@@ -1,16 +1,21 @@
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import RacingGame from './src/components/RacingGame';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function App() {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <View style={styles.root}>
-        <StatusBar style="light" hidden />
-        <RacingGame />
-      </View>
-    </GestureHandlerRootView>
+    <View style={styles.root}>
+      <StatusBar style="light" hidden />
+      <RacingGame />
+    </View>
   );
 }
 

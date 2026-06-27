@@ -1,131 +1,84 @@
-import {
-  Canvas,
-  Circle,
-  Group,
-  Image,
-  LinearGradient,
-  Path,
-  RoundedRect,
-  Skia,
-  useImage,
-  vec,
-} from '@shopify/react-native-skia';
-import { StyleSheet } from 'react-native';
-import { childPhoto, dadPhoto, momPhoto } from '../config/assets';
-import { PLAYER_Y_RATIO, ROAD_SIDE_PADDING_RATIO } from '../game/constants';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { childPhoto, familyPhoto } from '../config/assets';
+import { HEART_SIZE_RATIO, PLAYER_Y_RATIO, ROAD_SIDE_PADDING_RATIO } from '../game/constants';
 import { laneCenterX } from '../game/engine';
-import type { GameState, ParentKind } from '../game/types';
+import type { GameState } from '../game/types';
 import { colors } from '../theme/colors';
 
-function CloudShape({ x, y, scale }: { x: number; y: number; scale: number }) {
+function depthScale(y: number, state: GameState): number {
+  const t = Math.min(1, Math.max(0, (y - state.roadTop) / Math.max(state.roadHeight, 1)));
+  return 0.78 + t * 0.28;
+}
+
+function Cloud({ x, y, scale }: { x: number; y: number; scale: number }) {
   const s = 18 * scale;
   return (
-    <Group>
-      <Circle cx={x} cy={y} r={s} color="rgba(255,255,255,0.92)" />
-      <Circle cx={x - s * 0.9} cy={y + s * 0.15} r={s * 0.75} color="rgba(255,255,255,0.88)" />
-      <Circle cx={x + s * 0.95} cy={y + s * 0.1} r={s * 0.8} color="rgba(255,255,255,0.9)" />
-    </Group>
+    <View style={[styles.cloudGroup, { left: x - s, top: y - s }]}>
+      <View style={[styles.cloudPuff, styles.cloudShadow, { width: s * 2.1, height: s * 0.45, borderRadius: s, top: s * 1.5 }]} />
+      <View style={[styles.cloudPuff, { width: s * 2, height: s * 2, borderRadius: s }]} />
+      <View style={[styles.cloudPuff, { width: s * 1.5, height: s * 1.5, borderRadius: s * 0.75, left: -s * 0.7, top: s * 0.2 }]} />
+      <View style={[styles.cloudPuff, { width: s * 1.6, height: s * 1.6, borderRadius: s * 0.8, left: s * 0.5, top: s * 0.15 }]} />
+    </View>
   );
 }
 
-function drawHillPath(width: number, baseY: number, amplitude: number, phase: number) {
-  const path = Skia.Path.Make();
-  path.moveTo(0, baseY);
-  const segments = 8;
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
-    const x = t * width;
-    const y = baseY + Math.sin(t * Math.PI * 2 + phase) * amplitude;
-    path.lineTo(x, y);
-  }
-  path.lineTo(width, baseY + 120);
-  path.lineTo(0, baseY + 120);
-  path.close();
-  return path;
+function HeartCollectible({ x, y, size }: { x: number; y: number; size: number }) {
+  const photoW = size * 0.82;
+  const photoH = size * 0.96;
+
+  return (
+    <View style={[styles.heartWrap, { left: x - size / 2, top: y - size / 2, width: size, height: size }]}>
+      <Text style={[styles.heartEmoji, { fontSize: size * 1.08 }]}>❤️</Text>
+      <View
+        style={[
+          styles.heartPhotoFrame,
+          {
+            width: photoW,
+            height: photoH,
+            borderRadius: photoW * 0.12,
+            left: (size - photoW) / 2,
+            top: (size - photoH) / 2 + size * 0.03,
+          },
+        ]}
+      >
+        <Image source={familyPhoto} style={styles.heartPhotoImage} resizeMode="contain" />
+      </View>
+    </View>
+  );
 }
 
-function CarShape({ x, y, laneWidth }: { x: number; y: number; laneWidth: number }) {
-  const driverImage = useImage(childPhoto);
-  const w = laneWidth * 0.36;
+function Car({ x, y, laneWidth, scale }: { x: number; y: number; laneWidth: number; scale: number }) {
+  const w = laneWidth * 0.36 * 3 * scale;
   const bodyH = w * 0.26;
   const photoW = w * 0.88;
   const photoH = w * 1.02;
   const totalH = photoH + bodyH;
   const left = x - w / 2;
   const top = y - totalH / 2;
-  const photoX = left + (w - photoW) / 2;
-  const photoY = top;
-  const bodyY = top + photoH - bodyH * 0.15;
-  const photoR = 10;
-  const photoClip = Skia.Path.Make();
-  photoClip.addRRect(Skia.RRectXY({ x: photoX, y: photoY, width: photoW, height: photoH }, photoR, photoR));
 
   return (
-    <Group>
-      <RoundedRect x={left - 1} y={bodyY + bodyH * 0.5} width={w + 2} height={bodyH * 0.45} r={5} color="rgba(0,0,0,0.15)" />
-      <RoundedRect x={photoX - 2} y={photoY - 2} width={photoW + 4} height={photoH + 4} r={photoR + 2} color="#FFFFFF" />
-      <RoundedRect x={photoX} y={photoY} width={photoW} height={photoH} r={photoR} color="#E3F2FD" />
-      <Group clip={photoClip}>
-        {driverImage && (
-          <Image image={driverImage} x={photoX} y={photoY} width={photoW} height={photoH} fit="contain" />
-        )}
-      </Group>
-      <RoundedRect x={left + w * 0.08} y={bodyY} width={w * 0.84} height={bodyH} r={8} color={colors.carBody}>
-        <LinearGradient start={vec(left, bodyY)} end={vec(left + w, bodyY + bodyH)} colors={['#FF80AB', colors.carBody, colors.carBodyDark]} />
-      </RoundedRect>
-      <RoundedRect x={left + w * 0.2} y={bodyY + bodyH * 0.15} width={w * 0.6} height={bodyH * 0.35} r={4} color="rgba(255,255,255,0.45)" />
-      <Circle cx={left + w * 0.22} cy={bodyY + bodyH * 0.88} r={w * 0.09} color={colors.wheel} />
-      <Circle cx={left + w * 0.78} cy={bodyY + bodyH * 0.88} r={w * 0.09} color={colors.wheel} />
-      <Circle cx={left + w * 0.22} cy={bodyY + bodyH * 0.88} r={w * 0.04} color="#ECEFF1" />
-      <Circle cx={left + w * 0.78} cy={bodyY + bodyH * 0.88} r={w * 0.04} color="#ECEFF1" />
-    </Group>
-  );
-}
-
-function BananaShape({ x, y, size }: { x: number; y: number; size: number }) {
-  const path = Skia.Path.Make();
-  path.moveTo(x - size * 0.15, y - size * 0.5);
-  path.quadTo(x + size * 0.55, y - size * 0.15, x + size * 0.2, y + size * 0.5);
-  path.quadTo(x - size * 0.35, y + size * 0.2, x - size * 0.15, y - size * 0.5);
-  path.close();
-  return (
-    <Group>
-      <Circle cx={x} cy={y} r={size * 0.65} color="rgba(255,235,59,0.25)" />
-      <Path path={path} color="#FFD54F" />
-      <RoundedRect x={x - size * 0.42} y={y - size * 0.58} width={size * 0.18} height={size * 0.14} r={3} color="#8D6E63" />
-    </Group>
-  );
-}
-
-function HeartShape({ x, y, size, parent }: { x: number; y: number; size: number; parent: ParentKind }) {
-  const photo = useImage(parent === 'dad' ? dadPhoto : momPhoto);
-  const photoR = size * 0.34;
-  const heart = Skia.Path.Make();
-  heart.moveTo(x, y + size * 0.38);
-  heart.cubicTo(x - size * 0.55, y - size * 0.05, x - size * 0.55, y - size * 0.42, x, y - size * 0.12);
-  heart.cubicTo(x + size * 0.55, y - size * 0.42, x + size * 0.55, y - size * 0.05, x, y + size * 0.38);
-  heart.close();
-  const photoClip = Skia.Path.Make();
-  photoClip.addCircle(x, y + size * 0.02, photoR);
-
-  return (
-    <Group>
-      <Path path={heart} color="#FF5252" />
-      <Path path={heart} color="rgba(255,255,255,0.25)" style="stroke" strokeWidth={3} />
-      <Circle cx={x} cy={y + size * 0.02} r={photoR + 3} color="#FFFFFF" />
-      <Group clip={photoClip}>
-        {photo && (
-          <Image
-            image={photo}
-            x={x - photoR}
-            y={y + size * 0.02 - photoR}
-            width={photoR * 2}
-            height={photoR * 2}
-            fit="contain"
-          />
-        )}
-      </Group>
-    </Group>
+    <View style={[styles.carUnit, { left, top, width: w, height: totalH }]}>
+      <View
+        style={[
+          styles.carShadow,
+          {
+            width: w * 0.72,
+            height: w * 0.14,
+            borderRadius: w * 0.07,
+            left: w * 0.14,
+            top: totalH - w * 0.04,
+          },
+        ]}
+      />
+      <View style={[styles.photoFrame, { width: photoW, height: photoH, borderRadius: 10, alignSelf: 'center' }]}>
+        <Image source={childPhoto} style={styles.photoImage} resizeMode="cover" />
+      </View>
+      <View style={[styles.carBody, { width: w * 0.84, height: bodyH, borderRadius: 8, marginTop: -bodyH * 0.12, alignSelf: 'center' }]}>
+        <View style={[styles.carShine, { width: '60%', height: bodyH * 0.35, borderRadius: 4 }]} />
+        <View style={[styles.wheel, styles.wheelLeft, { width: w * 0.18, height: w * 0.18, borderRadius: w * 0.09, left: w * 0.06, bottom: -w * 0.06 }]} />
+        <View style={[styles.wheel, styles.wheelRight, { width: w * 0.18, height: w * 0.18, borderRadius: w * 0.09, right: w * 0.06, bottom: -w * 0.06 }]} />
+      </View>
+    </View>
   );
 }
 
@@ -135,32 +88,66 @@ export default function GameCanvas({ state }: { state: GameState }) {
   const roadWidth = w * (1 - ROAD_SIDE_PADDING_RATIO * 2);
   const laneWidth = roadWidth / 3;
   const playerY = h * PLAYER_Y_RATIO;
-  const hill1 = drawHillPath(w, h * 0.22, 18, 0.4);
-  const hill2 = drawHillPath(w, h * 0.26, 12, 1.2);
   const dashOffset = state.roadOffset;
+  const playerScale = depthScale(playerY, state);
 
   return (
-    <Canvas style={StyleSheet.absoluteFill}>
-      <RoundedRect x={0} y={0} width={w} height={h} r={0}>
-        <LinearGradient start={vec(0, 0)} end={vec(0, h)} colors={[colors.skyTop, colors.skyBottom]} />
-      </RoundedRect>
+    <View style={[styles.canvas, { width: w, height: h }]}>
+      <View style={[StyleSheet.absoluteFill, styles.skyGradientTop]} />
+      <View style={[styles.skyGradientBottom, { top: h * 0.18, height: h * 0.2 }]} />
 
       {state.clouds.map((cloud, i) => (
-        <CloudShape key={i} x={cloud.x} y={cloud.y} scale={cloud.scale} />
+        <Cloud key={i} x={cloud.x} y={cloud.y} scale={cloud.scale} />
       ))}
 
-      <Path path={hill2} color={colors.grassDark} />
-      <Path path={hill1} color={colors.grass} />
+      <View style={[styles.hill, styles.hillBack, styles.hillShadow, { top: h * 0.22, height: 80 }]} />
+      <View style={[styles.hill, styles.hillBack, { top: h * 0.22, height: 80 }]} />
+      <View style={[styles.hill, styles.hillFront, { top: h * 0.26, height: 60 }]} />
 
-      <RoundedRect x={roadLeft - 6} y={state.roadTop} width={roadWidth + 12} height={state.roadHeight + 40} r={0} color={colors.roadEdge} />
-      <RoundedRect x={roadLeft} y={state.roadTop} width={roadWidth} height={state.roadHeight + 40} r={0} color={colors.road} />
+      <View
+        style={[
+          styles.roadEdge,
+          styles.roadDepth,
+          { left: roadLeft - 10, top: state.roadTop + 8, width: roadWidth + 20, height: state.roadHeight + 40 },
+        ]}
+      />
+      <View
+        style={[
+          styles.roadEdge,
+          { left: roadLeft - 6, top: state.roadTop, width: roadWidth + 12, height: state.roadHeight + 40 },
+        ]}
+      />
+      <View
+        style={[
+          styles.road,
+          { left: roadLeft, top: state.roadTop, width: roadWidth, height: state.roadHeight + 40 },
+        ]}
+      />
+      <View
+        style={[
+          styles.roadShine,
+          { left: roadLeft + roadWidth * 0.08, top: state.roadTop, width: roadWidth * 0.18, height: state.roadHeight + 40 },
+        ]}
+      />
 
       {[1, 2].map((laneIndex) => {
-        const x = roadLeft + laneWidth * laneIndex;
+        const x = roadLeft + laneWidth * laneIndex - 2;
         const dashes = [];
         for (let y = state.roadTop - 40 + ((dashOffset * 1.6) % 70); y < h + 40; y += 70) {
+          const dashScale = depthScale(y, state);
           dashes.push(
-            <RoundedRect key={`${laneIndex}-${y}`} x={x - 2} y={y} width={4} height={36} r={2} color={colors.laneLine} opacity={0.85} />,
+            <View
+              key={`${laneIndex}-${y}`}
+              style={[
+                styles.dash,
+                {
+                  left: x,
+                  top: y,
+                  height: 36 * dashScale,
+                  opacity: 0.55 + dashScale * 0.35,
+                },
+              ]}
+            />,
           );
         }
         return dashes;
@@ -168,25 +155,214 @@ export default function GameCanvas({ state }: { state: GameState }) {
 
       {state.entities.map((entity) => {
         const ex = laneCenterX(entity.lane, state);
+        const scale = depthScale(entity.y, state);
+
         if (entity.type === 'banana') {
-          return <BananaShape key={entity.id} x={ex} y={entity.y} size={laneWidth * 0.22} />;
+          const size = laneWidth * 0.5 * scale;
+          return (
+            <Text
+              key={entity.id}
+              style={[
+                styles.banana,
+                {
+                  left: ex - size / 2,
+                  top: entity.y - size / 2,
+                  fontSize: size,
+                  opacity: 0.85 + scale * 0.15,
+                },
+              ]}
+            >
+              🍌
+            </Text>
+          );
         }
+
         return (
-          <HeartShape
+          <View
             key={entity.id}
-            x={ex}
-            y={entity.y}
-            size={laneWidth * 0.28}
-            parent={entity.parent ?? 'dad'}
-          />
+            style={{
+              position: 'absolute',
+              left: ex,
+              top: entity.y,
+              transform: [{ scale }],
+            }}
+          >
+            <HeartCollectible x={0} y={0} size={laneWidth * HEART_SIZE_RATIO} />
+          </View>
         );
       })}
 
       {state.particles.map((p) => (
-        <Circle key={p.id} cx={p.x} cy={p.y} r={p.size * (p.life / 0.8)} color={p.color} opacity={p.life} />
+        <View
+          key={p.id}
+          style={[
+            styles.particle,
+            {
+              left: p.x - p.size,
+              top: p.y - p.size,
+              width: p.size * 2 * (p.life / 0.8),
+              height: p.size * 2 * (p.life / 0.8),
+              borderRadius: p.size,
+              backgroundColor: p.color,
+              opacity: p.life,
+            },
+          ]}
+        />
       ))}
 
-      <CarShape x={state.playerX} y={playerY} laneWidth={laneWidth} />
-    </Canvas>
+      <Car x={state.playerX} y={playerY} laneWidth={laneWidth} scale={playerScale} />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  canvas: {
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  skyGradientTop: {
+    backgroundColor: colors.skyTop,
+  },
+  skyGradientBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundColor: colors.skyBottom,
+    opacity: 0.55,
+  },
+  cloudGroup: {
+    position: 'absolute',
+  },
+  cloudPuff: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
+  cloudShadow: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  hill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+  },
+  hillShadow: {
+    top: 4,
+    backgroundColor: 'rgba(0,0,0,0.12)',
+  },
+  hillBack: {
+    backgroundColor: colors.grassDark,
+  },
+  hillFront: {
+    backgroundColor: colors.grass,
+  },
+  roadDepth: {
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  roadEdge: {
+    position: 'absolute',
+    backgroundColor: colors.roadEdge,
+  },
+  road: {
+    position: 'absolute',
+    backgroundColor: colors.road,
+    borderLeftWidth: 2,
+    borderRightWidth: 2,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  roadShine: {
+    position: 'absolute',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  dash: {
+    position: 'absolute',
+    width: 4,
+    backgroundColor: colors.laneLine,
+    borderRadius: 2,
+  },
+  banana: {
+    position: 'absolute',
+  },
+  heartWrap: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heartEmoji: {
+    position: 'absolute',
+  },
+  heartPhotoFrame: {
+    position: 'absolute',
+    overflow: 'hidden',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFEBEE',
+  },
+  heartPhotoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  particle: {
+    position: 'absolute',
+  },
+  carUnit: {
+    position: 'absolute',
+    alignItems: 'center',
+  },
+  carShadow: {
+    position: 'absolute',
+    backgroundColor: 'rgba(0,0,0,0.28)',
+  },
+  photoFrame: {
+    overflow: 'hidden',
+    backgroundColor: '#E3F2FD',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 6,
+  },
+  photoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  carBody: {
+    backgroundColor: colors.carBody,
+    borderWidth: 2,
+    borderColor: colors.carBodyDark,
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  carShine: {
+    alignSelf: 'center',
+    marginTop: 4,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+  },
+  wheel: {
+    position: 'absolute',
+    backgroundColor: colors.wheel,
+    borderWidth: 2,
+    borderColor: '#ECEFF1',
+  },
+  wheelLeft: {
+    shadowColor: '#000',
+    shadowOffset: { width: -1, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  wheelRight: {
+    shadowColor: '#000',
+    shadowOffset: { width: 1, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+});
